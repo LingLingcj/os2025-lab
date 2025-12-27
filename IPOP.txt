@@ -1,0 +1,5 @@
+ifconfig -s eth0 192.168.2.50 255.255.255.0 192.168.2.1
+emmc 2
+provision 192.168.2.11 -u 1 -p 1 -f lab10 -a 0x28FFDF00
+emmc 11 0x28FFDF00 0x1000000 0x2700000 0x0
+reset
