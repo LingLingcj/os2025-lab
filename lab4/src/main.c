@@ -34,8 +34,11 @@ S32 main(void)
         "MOV x8, #1\n" //在linux中,用x8传递 syscall number，保持一致。
         "SVC 0\n"    // 系统调用
         "B .\n" // 死循环，以上代码只用于演示，EL0级别的栈未正确设置
-        ::"r"(&Test_SVC_str[0])
+        :
+        : "r"(&Test_SVC_str[0])
+        : "x0", "x1", "x8", "memory"
     );
+    __builtin_unreachable();
 
 
     // 在 EL1 级别上模拟系统调用

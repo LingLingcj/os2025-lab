@@ -1,5 +1,5 @@
 # 编译输出目录
-build/
+**/build/
 *.o
 *.elf
 *.bin
