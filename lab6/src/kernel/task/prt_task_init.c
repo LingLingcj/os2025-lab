@@ -95,7 +95,7 @@ void *OsTskContextInit(U32 taskID, U32 stackSize, uintptr_t *topStack, uintptr_t
     stack->elr = funcTskEntry;
     stack->esr = 0;
     stack->far = 0;
-    stack->spsr = 0x305;    // EL1_SP1 | D | A | I | F
+    stack->spsr = 0x305 & ~0xC0;    // EL1_SP1, 清除I和F位以开启中断
     return stack;
 }
 
@@ -353,7 +353,10 @@ OS_SEC_L4_TEXT U32 OsTskAMPInit(void)
     /* 在初始化时给RUNNING_TASK的PID赋一个合法的无效值，放置在Trace使用时出现异常 */
     RUNNING_TASK->taskPid = idx + g_tskBaseId;
 
-    INIT_LIST_OBJECT(&g_runQueue);
+    g_runQueue.readyBitmap = 0;
+    for (idx = 0; idx < OS_TSK_NUM_OF_PRIORITIES; idx++) {
+        INIT_LIST_OBJECT(&g_runQueue.readyList[idx]);
+    }
 
     /* 增加OS_TSK_INUSE状态，使得在Trace记录的第一条信息状态为OS_TSK_INUSE(创建状态) */
     RUNNING_TASK->taskStatus = (OS_TSK_INUSE | OS_TSK_RUNNING);
@@ -382,7 +385,9 @@ OS_SEC_L4_TEXT U32 OsTskInit(void)
 OS_SEC_TEXT void OsTskIdleBgd(void)
 {
     PRT_Printf("IDLE\n");
-    while (TRUE);
+    while (TRUE) {
+        __asm__ volatile("wfi"); // Wait For Interrupt，等待中断
+    }
 }
 
 /*

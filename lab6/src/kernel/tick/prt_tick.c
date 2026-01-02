@@ -3,8 +3,10 @@
 #include "prt_config.h"
 #include "os_cpu_armv8_external.h"
 #include "os_cpu_armv8.h"
+#include "prt_task_external.h"
 
 extern U64 g_timerFrequency;
+extern void OsTskDelayListScan(void);
 
 /* Tick计数 */
 OS_SEC_BSS U64 g_uniTicks; //src/core/kernel/sys/prt_sys.c
@@ -31,6 +33,11 @@ OS_SEC_TEXT void OsTickDispatcher(void)
     cfgMask = 0x1;
     OS_EMBED_ASM("MSR CNTP_CTL_EL0, %0" : : "r"(cfgMask) : "memory");
     PRT_ISB();
+
+    // 扫描延迟任务链表
+    OsTskDelayListScan();
+    
+    OsSchedTimeTick();
 
 }
 

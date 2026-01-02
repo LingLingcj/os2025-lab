@@ -2,6 +2,44 @@
 #include "os_attr_armv8_external.h"
 #include "prt_asm_cpu_external.h"
 #include "os_cpu_armv8_external.h"
+#include "prt_config.h"
+
+OS_SEC_ALW_INLINE INLINE void OsRotateReadyQueue(struct TagOsRunQue *rq, U32 priority)
+{
+    struct TagListObject *list = &rq->readyList[priority];
+
+    if (ListEmpty(list)) {
+        return;
+    }
+
+    /* 将当前运行任务移到同优先级队尾，形成轮转 */
+    ListDelete(&RUNNING_TASK->pendList);
+    ListTailAdd(&RUNNING_TASK->pendList, list);
+}
+
+OS_SEC_TEXT void OsSchedTimeTick(void)
+{
+    /* 调度未激活前，不进行时间片处理（此时RUNNING_TASK可能是占位任务） */
+    if ((UNI_FLAG & OS_FLG_BGD_ACTIVE) == 0) {
+        return;
+    }
+
+    /* 空闲任务或未运行任务不参与时间片调度 */
+    if ((RUNNING_TASK == NULL) || (RUNNING_TASK->priority >= OS_TSK_NUM_OF_PRIORITIES) ||
+        (RUNNING_TASK->priority == OS_TSK_PRIORITY_LOWEST)) {
+        return;
+    }
+
+    if (RUNNING_TASK->timeSlice > 0) {
+        RUNNING_TASK->timeSlice--;
+    }
+
+    if (RUNNING_TASK->timeSlice == 0) {
+        RUNNING_TASK->timeSlice = OS_TIME_SLICE_TICKS;
+        OsRotateReadyQueue(&g_runQueue, RUNNING_TASK->priority);
+        UNI_FLAG |= OS_FLG_TSK_REQ;
+    }
+}
 
 /*
 * 描述：任务调度，切换到最高优先级任务
@@ -42,6 +80,8 @@ OS_SEC_L0_TEXT void OsMainSchedule(void)
         RUNNING_TASK->taskStatus &= ~OS_TSK_RUNNING;
         g_highestTask->taskStatus |= OS_TSK_RUNNING;
 
+        g_highestTask->timeSlice = OS_TIME_SLICE_TICKS;
+
         RUNNING_TASK = g_highestTask;
     }
     // 如果中断没有驱动一个任务ready，直接回到被打断的任务
@@ -71,6 +111,7 @@ OS_SEC_L4_TEXT void OsFirstTimeSwitch(void)
     OsTskHighestSet();
     RUNNING_TASK = g_highestTask;
     TSK_STATUS_SET(RUNNING_TASK, OS_TSK_RUNNING);
+    RUNNING_TASK->timeSlice = OS_TIME_SLICE_TICKS;
 
     OsTskContextLoad((uintptr_t)RUNNING_TASK);
     // never get here

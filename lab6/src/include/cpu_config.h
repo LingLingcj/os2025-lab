@@ -3,11 +3,13 @@
 
 #define UART_BASE_ADDR              0x09000000ULL
 #define TEST_CLK_INT                30
-#define OS_GIC_BASE_ADDR            0xd0000000ULL        // GICD_BASE_ADDR
-#define OS_GICR_OFFSET              0x100000U            // GICR相对于GIC基地址偏移量配置
+
+/* QEMU virt GICv3 base addresses */
+#define OS_GIC_BASE_ADDR            0x08000000ULL        // GIC Distributor base
+#define OS_GICR_OFFSET              0x0A0000U            // GIC Redistributor base = GICD + 0x0A0000
 
 #define SICR_ADDR_OFFSET_PER_CORE   0x200U
-#define OS_GICR_STRIDE              0x40000U            // GICR核间偏移量配置
+#define OS_GICR_STRIDE              0x20000U            // GICR stride per core on QEMU virt
 
 #define GICD_CTLR_S_ADDR            (OS_GIC_BASE_ADDR + 0x0000U)
 #define GICD_IGROUPN_ADDR           (OS_GIC_BASE_ADDR + 0x0080U)

@@ -17,17 +17,18 @@
 
 #include "prt_typedef.h"
 
+#include "prt_config.h"
+
 #include "prt_task.h"
 #include "list_types.h"
 #include "prt_list_external.h"
 
-// struct TagOsRunQue {
-//     U32 taskReadyListBitMap;
-//     /* 优先级bit位表 */
-//     U32 tskChildBitMap[OS_GET_WORD_NUM_BY_PRIONUM(OS_TSK_NUM_OF_PRIORITIES)];
-//     struct TagListObject readyList[OS_TSK_NUM_OF_PRIORITIES];
-// };
-#define TagOsRunQue TagListObject //简单实现
+#define OS_TSK_NUM_OF_PRIORITIES   (OS_TSK_PRIORITY_LOWEST + 1)
+
+struct TagOsRunQue {
+    U64 readyBitmap;                            // 每个bit表示对应优先级是否有就绪任务
+    struct TagListObject readyList[OS_TSK_NUM_OF_PRIORITIES];
+};
 
 // struct TagOsTskSortedDelayList {
 //     /* 延时任务链表 */
@@ -44,6 +45,8 @@ struct TagTskCb {
     U32 taskStatus;
     /* 任务的运行优先级 */
     TskPrior priority;
+    /* 剩余时间片（tick） */
+    U32 timeSlice;
     /* 任务栈配置标记 */
     U16 stackCfgFlg;
     /* 任务栈大小 */
@@ -206,6 +209,7 @@ extern void OsTskReadyAdd(struct TagTskCb *task);
 extern void OsTskReadyDel(struct TagTskCb *taskCb);
 extern void OsTskSwitchHookCaller(U32 prevPid, U32 nextPid);
 extern void OsTskTimerAdd(struct TagTskCb *taskCb, uintptr_t timeout);
+extern void OsSchedTimeTick(void);
 
 extern U32 OsTskMaxNumGet(void);
 extern U32 OsTaskDelete(TskHandle taskPid);
@@ -219,23 +223,23 @@ extern void OsTskScheduleFastPs(uintptr_t intSave);
  */
 OS_SEC_ALW_INLINE INLINE void OsTskHighestSet(void)
 {
-    struct TagTskCb *taskCb = NULL;
-    struct TagTskCb *savedTaskCb = NULL;
+    struct TagOsRunQue *rq = &g_runQueue;
 
-    // 遍历g_runQueue队列，查找优先级最高的任务
-    LIST_FOR_EACH(taskCb, &g_runQueue, struct TagTskCb, pendList) {
-        // 第一个任务，直接保存到savedTaskCb
-        if(savedTaskCb == NULL) {
-            savedTaskCb = taskCb;
-            continue;
-        }
-        // 比较优先级，值越小优先级越高
-        if(taskCb->priority < savedTaskCb->priority){
-            savedTaskCb = taskCb;
-        }
+    if (rq->readyBitmap == 0) {
+        g_highestTask = NULL;
+        return;
     }
 
-    g_highestTask = savedTaskCb;
+    /* ctzll finds最低有效位，即最高优先级任务所在级 */
+    U32 highestPrio = (U32)__builtin_ctzll(rq->readyBitmap);
+    struct TagListObject *listHead = &rq->readyList[highestPrio];
+
+    if (ListEmpty(listHead)) {
+        g_highestTask = NULL;
+        return;
+    }
+
+    g_highestTask = GET_TCB_PEND(listHead->next);
 }
 
 // OS_SEC_ALW_INLINE INLINE void OsTskReadyAddBgd(struct TagTskCb *task)

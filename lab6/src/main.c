@@ -17,7 +17,7 @@ void Test1TaskEntry()
 
     U32 cnt = 10;
     while (cnt > 0) {
-        // PRT_TaskDelay(200);
+        PRT_TaskDelay(100);
         PRT_Printf("task 1 run ...\n");
         cnt--;
     }
@@ -29,7 +29,7 @@ void Test2TaskEntry()
 
     U32 cnt = 10;
     while (cnt > 0) {
-        // PRT_TaskDelay(100);
+        PRT_TaskDelay(110);
         PRT_Printf("task 2 run ...\n");
         cnt--;
     }
@@ -87,7 +87,7 @@ S32 main(void)
     // task 2
     param.stackAddr = 0;
     param.taskEntry = (TskEntryFunc)Test2TaskEntry;
-    param.taskPrio = 35;
+    param.taskPrio = 30;
     // param.name = "Test2Task";
     param.stackSize = 0x1000; //固定4096，参见prt_task_init.c的OsMemAllocAlign
 

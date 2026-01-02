@@ -3,6 +3,7 @@
 #include "os_attr_armv8_external.h"
 #include "os_cpu_armv8_external.h"
 #include "os_cpu_armv8.h"
+#include "cpu_config.h"
 
 // extern U32 PRT_Printf(const char *format, ...);
 
@@ -54,8 +55,9 @@ void OsExcHandleFromLowElEntry(U32 excType, struct ExcRegInfo *excRegs)
 extern void OsTickDispatcher(void);
 OS_SEC_ALW_INLINE INLINE void OsHwiHandleActive(U32 irqNum)
 {
-    switch(irqNum){
-        case 30:
+    U32 intId = irqNum & GIC_INT_ID_MASK;
+    switch (intId) {
+        case TEST_CLK_INT:
             OsTickDispatcher();
             // PRT_Printf(".");
             break;
@@ -75,10 +77,9 @@ OS_SEC_L0_TEXT void OsHwiDispatch( U32 excType, struct ExcRegInfo *excRegs) //sr
     // 中断确认，相当于OsHwiNumGet()
     // *(unsigned long long int *)(0x09000000) = 'H';
     U32 value = OsHwiNumGet();
-    // U32 irq_num = value & 0x1ff;
-    // U32 core_num = value & 0xe00;
+    U32 irqNum = value & GIC_INT_ID_MASK;
 
-    OsHwiHandleActive(value);
+    OsHwiHandleActive(irqNum);
 
     // 清除中断，相当于 OsHwiClear(hwiNum);
     // OsGicIntClear(irq_num|core_num);

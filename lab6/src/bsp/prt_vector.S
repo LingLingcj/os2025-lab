@@ -2,6 +2,9 @@
 .global OsExcHandleEntry
 .type   OsExcHandleEntry, function
 
+.equ OS_FLG_BGD_ACTIVE, 0x0002
+.equ OS_FLG_TSK_REQ, 0x1000
+
 .macro SAVE_EXC_REGS  // 保存通用寄存器的值到栈中
     stp    x1, x0, [sp,#-16]!
     stp    x3, x2, [sp,#-16]!
@@ -122,6 +125,22 @@ OsHwiDispatcher:
     mov    x0, x1  // 异常类型0~15，参见异常向量表
     mov    x1, sp  // 异常时寄存器信息，通过栈及其sp指针提供
     bl     OsHwiDispatch
+
+    /* 如果中断中产生调度请求，则保存被打断任务现场并直接切走 */
+    ldr    x9, =g_uniFlag
+    ldr    w9, [x9]
+    tst    w9, #OS_FLG_BGD_ACTIVE
+    b.eq   1f
+    tst    w9, #OS_FLG_TSK_REQ
+    b.eq   1f
+
+    ldr    x10, =g_runningTask
+    ldr    x10, [x10]        /* x10 = RUNNING_TASK */
+    mov    x11, sp
+    str    x11, [x10]        /* RUNNING_TASK->stackPointer = sp */
+    b      OsMainSchedule    /* never returns */
+
+1:
 
     ldp    x2, x3, [sp],#16
     add    sp, sp, #16        // 跳过far, esr, HCR_EL2.TRVM==1的时候，EL1不能写far, esr
