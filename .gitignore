@@ -1,0 +1,21 @@
+# 编译输出目录
+build/
+*.o
+*.elf
+*.bin
+*.img
+
+# 编译中间文件
+*.d
+*.su
+*.map
+
+# 编辑器临时文件
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# 其他
+*.log
