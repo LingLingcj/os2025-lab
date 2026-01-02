@@ -31,18 +31,19 @@ static inline void UartSetBaudrate()
 
 void PRT_UartInit(void)
 {
-    WRITE_UINT32(0, GPIO_UTXD2_ADDR);
-    WRITE_UINT32(0, GPIO_URXD2_ADDR);
-    /* First, disable everything */
+    /* Disable UART before reprogramming */
     UART_REG(UART_CR) = 0;
 
-    /* set Scale factor of baud rate */
-    UartSetBaudrate();
+    /* For QEMU virt: UARTCLK is 24MHz, set to 115200 8N1 */
+    /* IBRD = 24000000 / (16 * 115200) = 13 */
+    UART_REG(UART_IBRD) = 13;
+    /* FBRD = 1 */
+    UART_REG(UART_FBRD) = 1;
 
-    /* Set the UART to be 8 bits, 1 stop bit, no parity, fifo enabled. */
-    UART_REG(UART_LCR_H) = UART_LCR_H_8_BIT | UART_LCR_H_FIFO_EN | (1<<1) | (0<<3);
+    /* Set the UART to be 8 bits, 1 stop bit, no parity, fifo enabled */
+    UART_REG(UART_LCR_H) = UART_LCR_H_8_BIT | UART_LCR_H_FIFO_EN;
 
-    /* enable the UART */
+    /* Enable UART, TX and RX */
     UART_REG(UART_CR) = UART_CR_EN | UART_CR_TX_EN | UART_CR_RX_EN;
 }
 
@@ -71,6 +72,18 @@ void UartPutChar(unsigned char ch)
         asm volatile("yield" ::: "memory");
     }
     UART_REG(UART_DR) = ch;
+}
+
+// Polled input for QEMU virt (non-interrupt mode)
+U32 UartGetCharPolled(unsigned char *ch)
+{
+    // UART_FR[4] = RXFE (RX FIFO Empty)
+    // If RX FIFO is not empty, read the character
+    if ((UART_REG(UART_FR) & 0x10) == 0) {
+        *ch = (unsigned char)(UART_REG(UART_DR) & 0xFF);
+        return 1;  // Character available
+    }
+    return 0;  // No character available
 }
 
 void TestPutc(unsigned char ch)

@@ -23,6 +23,9 @@ ShellCB g_shellCB;
 
 S32 main(void)
 {
+    // 初始化串口，尽早打印 boot 信息
+    PRT_UartInit();
+    PRT_Printf("boot...\n");
 
     // 初始化GIC
     OsGicConfigRegister((uintptr_t)OS_GIC_BASE_ADDR, (uintptr_t)OS_GICR_OFFSET, (uintptr_t)OS_GICR_STRIDE);
@@ -37,7 +40,6 @@ S32 main(void)
     OsTskInit();
     OsSemInit(); // 参见demos/ascend310b/config/prt_config.c 系统初始化注册表
 
-    PRT_UartInit();
     PRT_UartInterruptInit();
 
     PRT_Printf("            _       _ _____      _             _             _   _ _   _ _   _           \n");

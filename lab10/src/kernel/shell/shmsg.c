@@ -9,6 +9,77 @@ extern U32 UartPrintf(const char *format, ...);
 extern void OsDisplayTasksInfo(void);
 extern void OsDisplayCurTick(void);
 
+static void shell_help(void)
+{
+    UartPrintf("Available commands:\n");
+    UartPrintf("  help   - Show this help message\n");
+    UartPrintf("  top    - Display task information\n");
+    UartPrintf("  tick   - Display current tick\n");
+    UartPrintf("  clear  - Clear screen\n");
+    UartPrintf("  echo   - Echo arguments\n");
+    UartPrintf("  ps     - Show process information\n");
+}
+
+static void shell_clear(void)
+{
+    // Send ANSI clear screen command
+    UartPrintf("\033[2J\033[H");
+}
+
+static void shell_echo(const char *cmd)
+{
+    // Simple echo: just print everything after "echo "
+    const char *ptr = cmd + 4;  // Skip "echo"
+    while (*ptr && *ptr != '\r') {
+        UartPrintf("%c", *ptr);
+        ptr++;
+    }
+    UartPrintf("\n");
+}
+
+static int shell_strcmp(const char *s1, const char *s2, int n)
+{
+    for (int i = 0; i < n && s1[i] && s2[i]; i++) {
+        if (s1[i] != s2[i]) return 0;
+    }
+    return 1;
+}
+
+static void shell_execute_cmd(const char *cmd)
+{
+    // Remove trailing \r
+    char cmd_clean[SHELL_SHOW_MAX_LEN];
+    int len = 0;
+    for (int i = 0; cmd[i] && cmd[i] != '\r'; i++) {
+        cmd_clean[i] = cmd[i];
+        len = i + 1;
+    }
+    cmd_clean[len] = 0;
+
+    // Skip leading spaces
+    const char *cmd_ptr = cmd_clean;
+    while (*cmd_ptr == ' ') cmd_ptr++;
+
+    if (shell_strcmp(cmd_ptr, "top", 3)) {
+        OsDisplayTasksInfo();
+    } else if (shell_strcmp(cmd_ptr, "tick", 4)) {
+        OsDisplayCurTick();
+    } else if (shell_strcmp(cmd_ptr, "help", 4)) {
+        shell_help();
+    } else if (shell_strcmp(cmd_ptr, "clear", 5)) {
+        shell_clear();
+    } else if (shell_strcmp(cmd_ptr, "ps", 2)) {
+        UartPrintf("Process Status:\n");
+        OsDisplayTasksInfo();
+    } else if (shell_strcmp(cmd_ptr, "echo", 4)) {
+        shell_echo(cmd_clean);
+    } else if (cmd_clean[0] == 0) {
+        // Empty command, do nothing
+    } else {
+        UartPrintf("Unknown command: %s\n", cmd_clean);
+        UartPrintf("Type 'help' for available commands\n");
+    }
+}
 
 OS_SEC_TEXT void ShellTask(uintptr_t param1, uintptr_t param2, uintptr_t param3, uintptr_t param4)
 {
@@ -27,27 +98,41 @@ OS_SEC_TEXT void ShellTask(uintptr_t param1, uintptr_t param2, uintptr_t param3,
         }
 
         while (1){
-            PRT_SemPend(sem_uart_rx, OS_WAIT_FOREVER);
-            // UartPrintf("Waiting for input...\n");
-            // 读取shellCB缓冲区的字符
-            ch = shellCB->shellBuf[shellCB->shellBufReadOffset];
+            // Polling mode for QEMU virt UART input
+            extern U32 UartGetCharPolled(unsigned char *ch);
+            unsigned char poll_ch = 0;
+            
+            while (!UartGetCharPolled(&poll_ch)) {
+                // Busy-wait with yield
+                asm volatile("yield" ::: "memory");
+            }
+            ch = poll_ch;
+            
+            // Handle backspace (ASCII 0x08 or 0x7F)
+            if (ch == 0x08 || ch == 0x7F) {
+                if (idx > 0) {
+                    idx--;
+                    cmd[idx] = 0;
+                    // Send backspace, space, backspace to erase on terminal
+                    UartPrintf("\b \b");
+                }
+                continue;  // Don't add backspace to command
+            }
+            
             cmd[idx] = ch;
             idx++;
-            shellCB->shellBufReadOffset++;
-            if(shellCB->shellBufReadOffset == SHELL_SHOW_MAX_LEN)
-                shellCB->shellBufReadOffset = 0;
 
             UartPrintf("%c", ch); //回显
+            
             if (ch == '\r'){
-                // UartPrintf("\n");
-                if(cmd[0]=='t' && cmd[1]=='o' && cmd[2]=='p'){
-                    OsDisplayTasksInfo();
-                } else if(cmd[0]=='t' && cmd[1]=='i' && cmd[2]=='c' && cmd[3]=='k'){
-                    OsDisplayCurTick();
-                }
+                shell_execute_cmd(cmd);
                 break;
             }
-
+            
+            // Prevent buffer overflow
+            if (idx >= SHELL_SHOW_MAX_LEN - 1) {
+                idx = SHELL_SHOW_MAX_LEN - 1;
+            }
         }
     }
 }

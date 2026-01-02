@@ -1,18 +1,18 @@
 #ifndef CPU_CONFIG_H
 #define CPU_CONFIG_H
 
-#define UART_BASE_ADDR              0x82230000U
-#define UART_CLK_INPUT              150000000U
+#define UART_BASE_ADDR              0x09000000U         // QEMU virt PL011 UART
+#define UART_CLK_INPUT              24000000U           // QEMU virt PL011 clock: 24MHz
 #define TEST_CLK_INT                30
 #define GPIO_UTXD2_ADDR             0x82320040U
 #define GPIO_URXD2_ADDR             0x82320044U
-#define OS_GIC_BASE_ADDR            0xd0000000ULL        // GICD_BASE_ADDR
-#define OS_GICR_OFFSET              0x100000U            // GICR相对于GIC基地址偏移量配置
+#define OS_GIC_BASE_ADDR            0x08000000ULL        // QEMU virt,gicv3: GICD base
+#define OS_GICR_OFFSET              0x000A0000U          // QEMU virt,gicv3: GICR base = GICD base + 0xA0000
 #define UART_INT_NUM                0xcb
 #define MMU_IMAGE_ADDR              0x40000000ULL  
 
 #define SICR_ADDR_OFFSET_PER_CORE   0x200U
-#define OS_GICR_STRIDE              0x40000U            // GICR核间偏移量配置
+#define OS_GICR_STRIDE              0x20000U            // QEMU virt,gicv3: per-core GICR stride (128KB)
 
 #define MMU_GIC_ADDR               OS_GIC_BASE_ADDR
 #define MMU_UART_ADDR              UART_BASE_ADDR

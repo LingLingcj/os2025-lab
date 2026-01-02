@@ -1,35 +1,16 @@
 #include <stdarg.h>
 #include "prt_typedef.h"
 
-#define UART_0_REG_BASE 0x09000000 // pl011 设备寄存器地址
-// 寄存器及其位定义参见：https://developer.arm.com/documentation/ddi0183/g/programmers-model/summary-of-registers
-#define DW_UART_THR 0x00 // UARTDR(Data Register) 寄存器
-#define DW_UART_FR 0x18  // UARTFR(Flag Register) 寄存器
-#define DW_UART_LCR_HR 0x2c  // UARTLCR_H(Line Control Register) 寄存器
-#define DW_XFIFO_NOT_FULL 0x020  // 发送缓冲区满置位
-#define DW_FIFO_ENABLE 0x10 // 启用发送和接收FIFO
-
-#define UART_BUSY_TIMEOUT   1000000
 #define OS_MAX_SHOW_LEN 0x200
 
-
-#define UART_REG_READ(addr)          (*(volatile U32 *)(((uintptr_t)addr)))  // 读设备寄存器
-#define UART_REG_WRITE(value, addr)  (*(volatile U32 *)((uintptr_t)addr) = (U32)value) // 写设备寄存器
-
-
-void uart_poll_send(unsigned char ch)
-{
-    volatile int time = 1000;
-    *(unsigned long long int *)(0x09000000) = ch;
-    while(time--);
-}
+extern void UartPutChar(unsigned char ch);
 
 // 轮询的方式发送字符到串口，且转义换行符
 void TryPutc(unsigned char ch)
 {
-    uart_poll_send(ch);
+    UartPutChar(ch);
     if (ch == '\n') {
-        uart_poll_send('\r');
+        UartPutChar('\r');
     }
 }
 
