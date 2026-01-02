@@ -44,9 +44,12 @@ void Test2TaskEntry()
 
 S32 main(void)
 {
+    // 初始化串口，尽早打印 boot 信息
+    PRT_UartInit();
+    PRT_Printf("boot...\n");
 
     // 初始化GIC
-    OsGicConfigRegister((uintptr_t)OS_GIC_BASE_ADDR, (uintptr_t)OS_GICR_OFFSET, (uintptr_t)OS_GICR_STRIDE);
+    OsGicConfigRegister((uintptr_t)OS_GIC_BASE_ADDR_VIRT, (uintptr_t)OS_GICR_OFFSET, (uintptr_t)OS_GICR_STRIDE);
     OsHwiInit();
 
     // OsGicClearInt(TEST_CLK_INT); // 清除中断

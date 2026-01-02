@@ -1,26 +1,33 @@
 #ifndef CPU_CONFIG_H
 #define CPU_CONFIG_H
 
+#define OS_IO_VIRT_BASE             0xFFFFFFF000000000ULL
+#define OS_IO_VIRT_ADDR(paddr)      (OS_IO_VIRT_BASE + (paddr))
+
 #define UART_BASE_ADDR              0x09000000ULL
+#define UART_BASE_ADDR_VIRT         OS_IO_VIRT_ADDR(UART_BASE_ADDR)
 #define TEST_CLK_INT                30
-#define OS_GIC_BASE_ADDR            0xd0000000ULL        // GICD_BASE_ADDR
-#define OS_GICR_OFFSET              0x100000U            // GICR相对于GIC基地址偏移量配置
+#define OS_GIC_BASE_ADDR            0x08000000ULL        // QEMU virt,gicv3: GICD base
+#define OS_GIC_BASE_ADDR_VIRT       OS_IO_VIRT_ADDR(OS_GIC_BASE_ADDR)
+#define OS_GICR_OFFSET              0x000A0000U          // QEMU virt,gicv3: GICR base = GICD base + 0xA0000
 #define MMU_IMAGE_ADDR              0x40000000ULL  
 
 #define SICR_ADDR_OFFSET_PER_CORE   0x200U
-#define OS_GICR_STRIDE              0x40000U            // GICR核间偏移量配置
+#define OS_GICR_STRIDE              0x20000U            // QEMU virt,gicv3: per-core GICR stride (128KB)
 
-#define MMU_GIC_ADDR               OS_GIC_BASE_ADDR
-#define MMU_UART_ADDR              UART_BASE_ADDR
+#define MMU_GIC_ADDR                OS_GIC_BASE_ADDR_VIRT
+#define MMU_GIC_PHYS_ADDR           OS_GIC_BASE_ADDR
+#define MMU_UART_ADDR               UART_BASE_ADDR_VIRT
+#define MMU_UART_PHYS_ADDR          UART_BASE_ADDR
 
-#define GICD_CTLR_S_ADDR            (OS_GIC_BASE_ADDR + 0x0000U)
-#define GICD_IGROUPN_ADDR           (OS_GIC_BASE_ADDR + 0x0080U)
-#define GICD_ISENABLER0_ADDR        (OS_GIC_BASE_ADDR + 0x0100U)
-#define GICD_ICENABLER0_ADDR        (OS_GIC_BASE_ADDR + 0x0180U)
-#define GICD_IPRIORITYN_ADDR        (OS_GIC_BASE_ADDR + 0x0400U)
-#define GICD_IGRPMODRN_ADDR         (OS_GIC_BASE_ADDR + 0x0D00U)
+#define GICD_CTLR_S_ADDR            (OS_GIC_BASE_ADDR_VIRT + 0x0000U)
+#define GICD_IGROUPN_ADDR           (OS_GIC_BASE_ADDR_VIRT + 0x0080U)
+#define GICD_ISENABLER0_ADDR        (OS_GIC_BASE_ADDR_VIRT + 0x0100U)
+#define GICD_ICENABLER0_ADDR        (OS_GIC_BASE_ADDR_VIRT + 0x0180U)
+#define GICD_IPRIORITYN_ADDR        (OS_GIC_BASE_ADDR_VIRT + 0x0400U)
+#define GICD_IGRPMODRN_ADDR         (OS_GIC_BASE_ADDR_VIRT + 0x0D00U)
 
-#define GICR_BASE0                  (OS_GIC_BASE_ADDR + OS_GICR_OFFSET) // GICR的基地址
+#define GICR_BASE0                  (OS_GIC_BASE_ADDR_VIRT + OS_GICR_OFFSET) // GICR的基地址
 #define GICR_BASE1                  (GICR_BASE0 + 0x10000U) // GICR_SGI_OFFSET
 
 #define GICR_CTRL_ADDR              (GICR_BASE0 + 0x0000U)
@@ -31,7 +38,7 @@
 #define GICR_ICENABLER0_ADDR        (GICR_BASE1 + 0x0180U)
 #define GICR_IGRPMODR0_ADDR         (GICR_BASE1 + 0x0D00U)
 
-#define GIC_DIST_BASE               OS_GIC_BASE_ADDR
+#define GIC_DIST_BASE               OS_GIC_BASE_ADDR_VIRT
 #define GIC_CPU_BASE                (GIC_DIST_BASE + 0x1000U)
 
 #define GICD_CTLR                   (GIC_DIST_BASE + 0x0000U)

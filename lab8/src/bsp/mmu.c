@@ -17,13 +17,13 @@ static mmu_mmap_region_s g_mem_map_info[] = {
         .attrs     = MMU_ATTR_CACHE_SHARE | MMU_ACCESS_RWX,
     }, {
         .virt      = MMU_GIC_ADDR,
-        .phys      = MMU_GIC_ADDR,
+        .phys      = MMU_GIC_PHYS_ADDR,
         .size      = 0x1000000,
         .max_level = 0x2,
         .attrs     = MMU_ATTR_DEVICE_NGNRNE | MMU_ACCESS_RWX,
     }, {    
         .virt      = MMU_UART_ADDR,
-        .phys      = MMU_UART_ADDR,
+        .phys      = MMU_UART_PHYS_ADDR,
         .size      = 0x2000,
         .max_level = 0x2,
         .attrs     = MMU_ATTR_DEVICE_NGNRNE | MMU_ACCESS_RWX,
@@ -34,33 +34,43 @@ static mmu_ctrl_s g_mmu_ctrl = { 0 };
 
 static U64 mmu_get_tcr(U32 *pips, U32 *pva_bits)
 {
-    U64 max_addr = 0;
+    U64 max_virt = 0;
+    U64 max_phys = 0;
     U64 ips, va_bits;
     U64 tcr;
     U32 i;
     U32 mmu_table_num = sizeof(g_mem_map_info) / sizeof(mmu_mmap_region_s);
     
     for (i = 0; i < mmu_table_num; ++i) {
-        max_addr = MAX(max_addr, g_mem_map_info[i].virt + g_mem_map_info[i].size);
+        max_virt = MAX(max_virt, g_mem_map_info[i].virt + g_mem_map_info[i].size);
+        max_phys = MAX(max_phys, g_mem_map_info[i].phys + g_mem_map_info[i].size);
     }
     
-    if (max_addr > (1ULL << MMU_BITS_44)) {
+    if (max_phys > (1ULL << MMU_BITS_44)) {
         ips = MMU_PHY_ADDR_LEVEL_5;
-        va_bits = MMU_BITS_48;
-    } else if (max_addr > (1ULL << MMU_BITS_42)) {
+    } else if (max_phys > (1ULL << MMU_BITS_42)) {
         ips = MMU_PHY_ADDR_LEVEL_4;
-        va_bits = MMU_BITS_44;
-    } else if (max_addr > (1ULL << MMU_BITS_40)) {
+    } else if (max_phys > (1ULL << MMU_BITS_40)) {
         ips = MMU_PHY_ADDR_LEVEL_3;
-        va_bits = MMU_BITS_42;
-    } else if (max_addr > (1ULL << MMU_BITS_36)) {
+    } else if (max_phys > (1ULL << MMU_BITS_36)) {
         ips = MMU_PHY_ADDR_LEVEL_2;
-        va_bits = MMU_BITS_40;
-    } else if (max_addr > (1ULL << MMU_BITS_32)) {
+    } else if (max_phys > (1ULL << MMU_BITS_32)) {
         ips = MMU_PHY_ADDR_LEVEL_1;
-        va_bits = MMU_BITS_36;
     } else {
         ips = MMU_PHY_ADDR_LEVEL_0;
+    }
+
+    if (max_virt > (1ULL << MMU_BITS_44)) {
+        va_bits = MMU_BITS_48;
+    } else if (max_virt > (1ULL << MMU_BITS_42)) {
+        va_bits = MMU_BITS_44;
+    } else if (max_virt > (1ULL << MMU_BITS_40)) {
+        va_bits = MMU_BITS_42;
+    } else if (max_virt > (1ULL << MMU_BITS_36)) {
+        va_bits = MMU_BITS_40;
+    } else if (max_virt > (1ULL << MMU_BITS_32)) {
+        va_bits = MMU_BITS_36;
+    } else {
         va_bits = MMU_BITS_32;
     }
     
@@ -68,11 +78,14 @@ static U64 mmu_get_tcr(U32 *pips, U32 *pva_bits)
     
     if (g_mmu_ctrl.granule == MMU_GRANULE_4K) {
         tcr |= TCR_TG0_4K | TCR_SHARED_INNER | TCR_ORGN_WBWA | TCR_IRGN_WBWA;
+        tcr |= TCR_TG1_4K | TCR_SHARED1_INNER | TCR_ORGN1_WBWA | TCR_IRGN1_WBWA;
     } else {
         tcr |= TCR_TG0_64K | TCR_SHARED_INNER | TCR_ORGN_WBWA | TCR_IRGN_WBWA;
+        tcr |= TCR_TG1_64K | TCR_SHARED1_INNER | TCR_ORGN1_WBWA | TCR_IRGN1_WBWA;
     }
     
     tcr |= TCR_T0SZ(va_bits);
+    tcr |= TCR_T1SZ(va_bits);
     
     if (pips != NULL) {
         *pips = ips;

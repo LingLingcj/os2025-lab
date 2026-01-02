@@ -52,6 +52,7 @@
 
 #define TCR_IPS(x)           ((x) << 32)
 #define TCR_T0SZ(x)          ((64 - (x)) << 0)
+#define TCR_T1SZ(x)          ((64 - (x)) << 16)
 #define TCR_IRGN_NC          (0 << 8)
 #define TCR_IRGN_WBWA        (1 << 8)
 #define TCR_IRGN_WT          (2 << 8)
@@ -70,9 +71,25 @@
 #define TCR_TG0_16K          (2 << 14)
 #define TCR_EPD1_DISABLE     (1 << 23)
 
-#define TCR_EL1_RSVD         (1UL << 31)
-#define TCR_EL2_RSVD         (1UL << 31 | 1UL << 23)
-#define TCR_EL3_RSVD         (1UL << 31 | 1UL << 23)
+#define TCR_IRGN1_NC         (0 << 24)
+#define TCR_IRGN1_WBWA       (1 << 24)
+#define TCR_IRGN1_WT         (2 << 24)
+#define TCR_IRGN1_WBNWA      (3 << 24)
+#define TCR_ORGN1_NC         (0 << 26)
+#define TCR_ORGN1_WBWA       (1 << 26)
+#define TCR_ORGN1_WT         (2 << 26)
+#define TCR_ORGN1_WBNWA      (3 << 26)
+#define TCR_SHARED1_NON      (0 << 28)
+#define TCR_SHARED1_OUTER    (2 << 28)
+#define TCR_SHARED1_INNER    (3 << 28)
+/* TG1 encoding differs from TG0: 01=4KB, 10=64KB, 00=16KB */
+#define TCR_TG1_4K           (1 << 30)
+#define TCR_TG1_64K          (2 << 30)
+#define TCR_TG1_16K          (0 << 30)
+
+#define TCR_EL1_RSVD         0
+#define TCR_EL2_RSVD         0
+#define TCR_EL3_RSVD         0
 
 #define MAX_PTE_ENTRIES_4K   512
 #define MAX_PTE_ENTRIES_64K  8192

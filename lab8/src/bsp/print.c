@@ -1,14 +1,25 @@
 #include <stdarg.h>
 #include "prt_typedef.h"
+#include "cpu_config.h"
 
 
-#define UART_0_REG_BASE 0x09000000 // pl011 设备寄存器地址
-// 寄存器及其位定义参见：https://developer.arm.com/documentation/ddi0183/g/programmers-model/summary-of-registers
-#define DW_UART_THR 0x00 // UARTDR(Data Register) 寄存器
-#define DW_UART_FR 0x18  // UARTFR(Flag Register) 寄存器
-#define DW_UART_LCR_HR 0x2c  // UARTLCR_H(Line Control Register) 寄存器
-#define DW_XFIFO_NOT_FULL 0x020  // 发送缓冲区满置位
-#define DW_FIFO_ENABLE 0x10 // 启用发送和接收FIFO
+// QEMU virt uses PL011 at 0x0900_0000.
+// PL011 register offsets: https://developer.arm.com/documentation/ddi0183/
+#define UART_0_REG_BASE UART_BASE_ADDR_VIRT
+#define UARTDR          0x00U
+#define UARTFR          0x18U
+#define UARTIBRD        0x24U
+#define UARTFBRD        0x28U
+#define UARTLCR_H       0x2CU
+#define UARTCR          0x30U
+#define UARTICR         0x44U
+
+#define UARTFR_TXFF     (1U << 5)  // Transmit FIFO full
+#define UARTLCRH_FEN    (1U << 4)  // Enable FIFOs
+#define UARTLCRH_WLEN_8 (3U << 5)  // 8-bit word length
+#define UARTCR_UARTEN   (1U << 0)
+#define UARTCR_TXE      (1U << 8)
+#define UARTCR_RXE      (1U << 9)
 
 #define UART_BUSY_TIMEOUT   1000000
 #define OS_MAX_SHOW_LEN 0x200
@@ -19,14 +30,29 @@
 
 U32 PRT_UartInit(void)
 {
+    /* Disable UART before reprogramming. */
+    UART_REG_WRITE(0, UART_0_REG_BASE + UARTCR);
+    UART_REG_WRITE(0x7FF, UART_0_REG_BASE + UARTICR); /* Clear interrupts */
+
+    /* Default QEMU PL011 UARTCLK is 24MHz: set to 115200 8N1. */
+    UART_REG_WRITE(13, UART_0_REG_BASE + UARTIBRD);
+    UART_REG_WRITE(1, UART_0_REG_BASE + UARTFBRD);
+    UART_REG_WRITE(UARTLCRH_WLEN_8 | UARTLCRH_FEN, UART_0_REG_BASE + UARTLCR_H);
+
+    /* Enable UART, TX and RX. */
+    UART_REG_WRITE(UARTCR_UARTEN | UARTCR_TXE | UARTCR_RXE, UART_0_REG_BASE + UARTCR);
     return OS_OK;
 }
 
 void uart_poll_send(unsigned char ch)
 {
-    volatile int time = 100000;
-    *(unsigned long long int *)(0x09000000) = ch;
-    while(time--);
+    U32 timeout = UART_BUSY_TIMEOUT;
+    while ((UART_REG_READ(UART_0_REG_BASE + UARTFR) & UARTFR_TXFF) != 0U) {
+        if (timeout-- == 0U) {
+            return;
+        }
+    }
+    UART_REG_WRITE((U32)ch, UART_0_REG_BASE + UARTDR);
 }
 
 // 轮询的方式发送字符到串口，且转义换行符
@@ -72,4 +98,3 @@ U32 PRT_Printf(const char *format, ...)
 
     return count;
 }
-
