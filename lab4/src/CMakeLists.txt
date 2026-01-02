@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.12)
 set(CMAKE_SYSTEM_NAME "Generic") # 目标系统(baremental)：  cmake/tool_chain/uniproton_tool_chain_gcc_arm64.cmake 写的是Linux
 set(CMAKE_SYSTEM_PROCESSOR "aarch64") # 目标系统CPU
 
-set(TOOLCHAIN_PATH "/opt/buildtools/gcc-arm-10.3-2021.07-x86_64-aarch64-none-elf") # 修改为交叉工具链实际所在目录 build.py config.xml中定义
+set(TOOLCHAIN_PATH "/home/lingrj/aarch64-none-elf") # 修改为交叉工具链实际所在目录 build.py config.xml中定义
 set(CMAKE_C_COMPILER ${TOOLCHAIN_PATH}/bin/aarch64-none-elf-gcc)
 set(CMAKE_CXX_COMPILER ${TOOLCHAIN_PATH}/bin/aarch64-none-elf-g++)
 set(CMAKE_ASM_COMPILER ${TOOLCHAIN_PATH}/bin/aarch64-none-elf-gcc)
