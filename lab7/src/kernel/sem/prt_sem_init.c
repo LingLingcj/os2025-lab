@@ -6,6 +6,15 @@ OS_SEC_BSS struct TagListObject g_unusedSemList;
 OS_SEC_BSS struct TagSemCb *g_allSem;
 
 extern void *OsMemAllocAlign(U32 mid, U8 ptNo, U32 size, U8 alignPow);
+
+OS_SEC_L4_TEXT bool OsSemBusy(SemHandle semHandle)
+{
+    if (semHandle >= (SemHandle)g_maxSem) {
+        return FALSE;
+    }
+
+    return (GET_SEM(semHandle)->semStat == OS_SEM_USED);
+}
 /*
 * 描述：信号量初始化
 */
@@ -102,4 +111,46 @@ OS_SEC_L4_TEXT U32 PRT_SemCreate(U32 count, SemHandle *semHandle)
 
     ret = OsSemCreate(count, SEM_TYPE_COUNT, SEM_MODE_FIFO, semHandle, (U32)(uintptr_t)semHandle);
     return ret;
+}
+
+/*
+* 描述：删除一个信号量
+*/
+OS_SEC_L4_TEXT U32 PRT_SemDelete(SemHandle semHandle)
+{
+    uintptr_t intSave;
+    struct TagSemCb *semDeleted = NULL;
+
+    if (semHandle >= (SemHandle)g_maxSem) {
+        return OS_ERRNO_SEM_INVALID;
+    }
+
+    semDeleted = GET_SEM(semHandle);
+
+    intSave = OsIntLock();
+
+    if (semDeleted->semStat == OS_SEM_UNUSED) {
+        OsIntRestore(intSave);
+        return OS_ERRNO_SEM_INVALID;
+    }
+
+    if (!ListEmpty(&semDeleted->semList)) {
+        OsIntRestore(intSave);
+        return OS_ERRNO_SEM_PENDED;
+    }
+
+    semDeleted->semStat = OS_SEM_UNUSED;
+    semDeleted->semCount = 0;
+    semDeleted->semOwner = OS_INVALID_OWNER_ID;
+    semDeleted->semMode = SEM_MODE_FIFO;
+    semDeleted->semType = SEM_TYPE_COUNT;
+#if defined(OS_OPTION_SEM_RECUR_PV)
+    semDeleted->recurCount = 0;
+#endif
+    INIT_LIST_OBJECT(&semDeleted->semBList);
+    INIT_LIST_OBJECT(&semDeleted->semList);
+    ListTailAdd(&semDeleted->semList, &g_unusedSemList);
+
+    OsIntRestore(intSave);
+    return OS_OK;
 }

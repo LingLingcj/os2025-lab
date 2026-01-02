@@ -4,6 +4,7 @@
 #include "prt_sem.h"
 #include "cpu_config.h"
 #include "prt_gic_external.h"
+#include "lab7_demo.h"
 
 extern U32 PRT_Printf(const char *format, ...);
 extern void PRT_UartInit(void);
@@ -12,35 +13,6 @@ extern U32 OsHwiInit(void);
 extern U32 OsActivate(void);
 extern U32 OsTskInit(void);
 extern U32 OsSemInit(void);
-
-
-static SemHandle sem_sync;
-
-
-void Test1TaskEntry()
-{
-    PRT_Printf("task1run ...\n");
-    PRT_SemPost(sem_sync);
-    U32 cnt = 5;
-    while (cnt > 0) {
-        // PRT_TaskDelay(200);
-        PRT_Printf("task 1 run ...\n");
-        cnt--;
-    }
-}
-
-void Test2TaskEntry()
-{
-    PRT_Printf("task2runrun\n");
-
-    PRT_SemPend(sem_sync, OS_WAIT_FOREVER);
-    U32 cnt = 5;
-    while (cnt > 0) {
-        // PRT_TaskDelay(100);
-        PRT_Printf("task 2 run ...\n");
-        cnt--;
-    }
-}
 
 S32 main(void)
 {
@@ -68,53 +40,7 @@ S32 main(void)
     PRT_Printf("                                                     |___/                               \n");
 
     // PRT_Printf("ctr-a h: print help of qemu emulator. ctr-a x: quit emulator.\n\n");
-
-    U32 ret;
-    ret = PRT_SemCreate(0, &sem_sync);
-    if (ret != OS_OK) {
-        PRT_Printf("failed to create synchronization sem\n");
-        return 1;
-    }
-
-    struct TskInitParam param = {0};
-
-    // task 1
-    param.stackAddr = 0;
-    param.taskEntry = (TskEntryFunc)Test1TaskEntry;
-    param.taskPrio = 35;
-    // param.name = "Test1Task";
-    param.stackSize = 0x1000; //固定4096，参见prt_task_init.c的OsMemAllocAlign
-
-    TskHandle tskHandle1;
-    ret = PRT_TaskCreate(&tskHandle1, &param);
-    if (ret) {
-        return ret;
-    }
-
-    ret = PRT_TaskResume(tskHandle1);
-    if (ret) {
-        return ret;
-    }
-
-    PRT_Printf("Test1Task\n");
-
-    // task 2
-    param.stackAddr = 0;
-    param.taskEntry = (TskEntryFunc)Test2TaskEntry;
-    param.taskPrio = 30;
-    // param.name = "Test2Task";
-    param.stackSize = 0x1000; //固定4096，参见prt_task_init.c的OsMemAllocAlign
-
-    TskHandle tskHandle2;
-    ret = PRT_TaskCreate(&tskHandle2, &param);
-    if (ret) {
-        return ret;
-    }
-
-    ret = PRT_TaskResume(tskHandle2);
-    if (ret) {
-        return ret;
-    }
+    Lab7DemoInit();
 
     // 启动调度
     OsActivate();

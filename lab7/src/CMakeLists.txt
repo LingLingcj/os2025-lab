@@ -39,7 +39,7 @@ add_subdirectory(bsp) # 包含子文件夹的内容
 add_subdirectory(kernel)
 
 list(APPEND OBJS $<TARGET_OBJECTS:sem> $<TARGET_OBJECTS:hwi> $<TARGET_OBJECTS:bsp> $<TARGET_OBJECTS:tick> $<TARGET_OBJECTS:task> $<TARGET_OBJECTS:sched> $<TARGET_OBJECTS:sys>)
-add_executable(${APP} main.c ${OBJS}) # 可执行文件
+add_executable(${APP} main.c lab7_demo.c ${OBJS}) # 可执行文件
 
 add_custom_command(
     TARGET ${APP}
