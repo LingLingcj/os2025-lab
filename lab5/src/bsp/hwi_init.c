@@ -62,13 +62,14 @@ union SicdCtrl {
 };
 
 extern void OsGicdWaitCfgWork();
+extern void OsGicrWaitCfgWork(U32 coreId);
 
 void OsSicrInit(void)
 {
     union SicrWaker sicrWaker;
     uintptr_t regAddr;
 
-    regAddr = GICR_WAKER_ADDR + OsGetCoreID() * SICR_ADDR_OFFSET_PER_CORE;
+    regAddr = GICR_WAKER_ADDR + OsGetCoreID() * GICR_ADDR_OFFSET_PER_CORE;
     sicrWaker.value = GIC_REG_READ(regAddr);
 
     sicrWaker.bits.sleepReq = 0;
@@ -88,7 +89,7 @@ void OsSicrSetIntGroup(U32 coreId, U64 intId, enum SicGroupType groupId)
     U32 group0RegTmp;
     U32 modRegTmp;
 
-    group0RegAddr = GICR_IGROUPR0_ADDR + OsGetCoreID() * SICR_ADDR_OFFSET_PER_CORE;
+    group0RegAddr = GICR_IGROUPR0_ADDR + coreId * GICR_ADDR_OFFSET_PER_CORE;
     group0RegTmp = GIC_REG_READ(group0RegAddr);
 
     if ((groupId == SIC_GROUP_G0S) || (groupId == SIC_GROUP_G1S)) {
@@ -99,7 +100,7 @@ void OsSicrSetIntGroup(U32 coreId, U64 intId, enum SicGroupType groupId)
 
     GIC_REG_WRITE(group0RegAddr, group0RegTmp);
     
-    modRegAddr = GICR_IGRPMODR0_ADDR + OsGetCoreID() * SICR_ADDR_OFFSET_PER_CORE;
+    modRegAddr = GICR_IGRPMODR0_ADDR + coreId * GICR_ADDR_OFFSET_PER_CORE;
     modRegTmp = GIC_REG_READ(modRegAddr);
 
     if (groupId == SIC_GROUP_G1S) {
@@ -116,6 +117,7 @@ U32 OsSiccEnableSre(void)
     volatile union HwiIccSreElx iccSre;
 
     OS_EMBED_ASM("MRS %0, " REG_ALIAS(ICC_SRE_EL1) " \n" : "=&r"(iccSre));
+    iccSre.bits.enable = 1;
     iccSre.bits.prt = 1;
     iccSre.bits.dfb = 1;
     iccSre.bits.dib = 1;
@@ -153,10 +155,8 @@ void OsSiccEnableGroup1(void)
 
 void OsSiccCfgPriorityMask(void)
 {
-    U64 tmp = 0;
+    U64 tmp = PRIO_MASK_LEVEL;
 
-    OS_EMBED_ASM("MRS %0, " REG_ALIAS(ICC_PMR_EL1) " \n" : "=&r"(tmp) : : "memory");
-    tmp |= PRIO_MASK_LEVEL;
     OS_EMBED_ASM("MSR " REG_ALIAS(ICC_PMR_EL1) ", %0 \n" : : "r"(tmp) : "memory");
 }
 
@@ -256,9 +256,12 @@ void OsSicdInit(void)
 
     sicdCtrl.value = GIC_REG_READ(GICD_CTLR_S_ADDR);
 
-    if ((sicdCtrl.bits.enG0S == 1) || (sicdCtrl.bits.enG1Ns == 1) || (sicdCtrl.bits.enG1S == 1)) {
-        return;
-    }
+    /* 初始化阶段先关闭GICD转发，避免配置过程中产生意外中断 */
+    sicdCtrl.bits.enG0S = 0;
+    sicdCtrl.bits.enG1Ns = 0;
+    sicdCtrl.bits.enG1S = 0;
+    GIC_REG_WRITE(GICD_CTLR_S_ADDR, sicdCtrl.value);
+    OsGicdWaitCfgWork();
 
     sicdCtrl.bits.ds = 0; // 0表示支持两种安全状态
     sicdCtrl.bits.areNs = 1;

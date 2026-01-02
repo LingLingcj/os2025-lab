@@ -6,10 +6,31 @@
 
 extern U32 PRT_Printf(const char *format, ...);
 
+volatile U32 g_hwiDispatchCount;
+volatile U32 g_hwiLastIar;
+volatile U32 g_hwiLastIrqNum;
+
+static void OsPrintExcBrief(const char *tag, U32 excType, const struct ExcRegInfo *excRegs)
+{
+    U64 esr = (U64)excRegs->esr;
+    U64 elr = (U64)excRegs->elr;
+    U64 far = (U64)excRegs->far;
+    U32 ec = (U32)((esr >> 26) & 0x3FU);
+    U32 iss = (U32)(esr & 0x01FFFFFFU);
+
+    PRT_Printf("%s excType=%u EC=0x%x ISS=0x%x\n", tag, excType, ec, iss);
+    PRT_Printf("ELR=0x%x%08x FAR=0x%x%08x ESR=0x%x%08x\n",
+               (U32)(elr >> 32), (U32)elr,
+               (U32)(far >> 32), (U32)far,
+               (U32)(esr >> 32), (U32)esr);
+}
+
 // ExcRegInfo 格式与 OsExcDispatch 中寄存器存储顺序对应
 void OsExcHandleEntry(U32 excType, struct ExcRegInfo *excRegs)
 {
-    PRT_Printf("Catch a exception.\n");
+    OsPrintExcBrief("Catch a exception.", excType, excRegs);
+    while (1) {
+    }
 }
 
 // // ExcRegInfo 格式与 OsExcDispatchFromLowEl 中寄存器存储顺序对应
@@ -45,7 +66,9 @@ void OsExcHandleFromLowElEntry(U32 excType, struct ExcRegInfo *excRegs)
                 PRT_Printf("Unimplemented syscall.\n");
         }
     }else{
-        PRT_Printf("Catch a exception.\n");
+        OsPrintExcBrief("Catch a exception (from low EL).", excType, excRegs);
+        while (1) {
+        }
 
     }
 }
@@ -74,15 +97,18 @@ OS_SEC_L0_TEXT void OsHwiDispatch( U32 excType, struct ExcRegInfo *excRegs) //sr
 {
     // 中断确认，相当于OsHwiNumGet()
     // *(unsigned long long int *)(0x09000000) = 'H';
-    U32 value = OsHwiNumGet();
-    // U32 irq_num = value & 0x1ff;
-    // U32 core_num = value & 0xe00;
+    U32 iar = OsHwiNumGet();
+    U32 irqNum = iar & GIC_INT_ID_MASK;
 
-    OsHwiHandleActive(value);
+    g_hwiLastIar = iar;
+    g_hwiLastIrqNum = irqNum;
+    g_hwiDispatchCount++;
+
+    OsHwiHandleActive(irqNum);
 
     // 清除中断，相当于 OsHwiClear(hwiNum);
     // OsGicIntClear(irq_num|core_num);
-    OsHwiClear(value);
+    OsHwiClear(iar);
 }
 
 

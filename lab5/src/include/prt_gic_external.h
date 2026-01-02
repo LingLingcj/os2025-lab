@@ -162,6 +162,7 @@ extern union GicCoreMap g_gicCoreMap;
 
 extern void OsGicEnableInt(U32 intId);
 extern void OsGicDisableInt(U32 intId);
+extern void OsGicClearInt(U32 intId);
 extern U32 OsGicGetPriority(U32 intId);
 extern U32 OsGicSetPriority(U32 intId, U32 priority);
 

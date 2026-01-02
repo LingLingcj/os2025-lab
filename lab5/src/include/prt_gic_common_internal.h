@@ -25,6 +25,7 @@
 #define GIC_GICD_BASE                 (GIC_REG_BASE + 0x0)
 #define GICD_SGI_IPRIORITY_S_ADDR     (GIC_GICD_BASE + 0x0400)
 #define GICD_SGI_ICFGR_ADDR           (GIC_GICD_BASE + 0x0C00)
+#define GICD_ICPENDR0_ADDR            (GIC_GICD_BASE + 0x0280U)
 
 #define GIC_GICR_BASE0                (GIC_REG_BASE + g_gicrOffset)
 #define GIC_GICR_BASE1                (GIC_GICR_BASE0 + 0x10000)
@@ -34,6 +35,7 @@
 #define GICR_PROPBASER_ADDR           (GIC_GICR_BASE0 + 0x0070U)  /* 64bit */
 #define GICR_PENDBASER_ADDR           (GIC_GICR_BASE0 + 0x0078U)  /* 64bit */
 #define GICR_IPRIORITY_SGI_S_ADDR     (GIC_GICR_BASE1 + 0x0400)
+#define GICR_ICPENDR0_ADDR            (GIC_GICR_BASE1 + 0x0280U)
 #define GICR_ADDR_OFFSET_PER_CORE     g_gicrStride
 
 #endif /* PRT_GIC_COMMON_INTERNAL_H */

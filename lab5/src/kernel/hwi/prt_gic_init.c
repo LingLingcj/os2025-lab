@@ -16,6 +16,9 @@
 #include "os_attr_armv8_external.h"
 #include "os_cpu_armv8.h"
 
+extern void OsGicdWaitCfgWork(void);
+extern void OsGicrWaitCfgWork(U32 coreId);
+
 #define OS_GIC_VER 3
 
 #if (OS_GIC_VER == 2)
@@ -82,6 +85,24 @@ OS_SEC_L4_TEXT void OsGicEnableInt(U32 intId)
         OsGicrEnableInt(PRT_GetCoreID(), intId);
     } else if (intId <= MAX_SPI_ID) {
         OsGicdEnableInt(intId);
+    }
+}
+
+/*
+ * 描述: 清除指定中断的PENDING状态
+ * 备注: 该接口仅清除GIC侧pending位，外设侧的中断源仍需单独清除/消抖。
+ */
+OS_SEC_L4_TEXT void OsGicClearInt(U32 intId)
+{
+    U32 coreId;
+
+    if (intId <= MAX_NNSPI_ID) {
+        coreId = PRT_GetCoreID();
+        OsGicSetReg(GICR_ICPENDR0_ADDR, GIC_IENABLE_INT_NUM, intId, 1);
+        OsGicrWaitCfgWork(coreId);
+    } else if (intId <= MAX_SPI_ID) {
+        OsGicSetReg(GICD_ICPENDR0_ADDR, GIC_IENABLE_INT_NUM, intId, 1);
+        OsGicdWaitCfgWork();
     }
 }
 
