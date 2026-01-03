@@ -17,6 +17,65 @@ docker run -it -v $(pwd):/home/uniproton swr.cn-north-4.myhuaweicloud.com/openeu
 ```
 至此你已经搭建好所需要的开发环境，并且与 `CMakeLists.txt` 中配置的工具链相适配。
 
+### 一键方式（推荐）
+
+仓库提供了一个简单脚本把 `docker pull / run`、编译、QEMU 运行都封装好，别人只需要执行命令即可：
+
+```shell
+# 进入容器交互环境（自动挂载当前仓库到 /workspace）
+bash tools/oslab shell
+
+# 编译某个实验
+bash tools/oslab build lab7
+
+# 编译并在宿主机运行 QEMU（宿主机需要安装 qemu-system-aarch64）
+bash tools/oslab run lab7
+```
+
+如果宿主机没有 QEMU，可以尝试 `--qemu=container`（前提是镜像内包含 `qemu-system-aarch64`）：
+```shell
+bash tools/oslab run lab7 --qemu=container
+```
+
+### 打包“傻瓜镜像”（推荐给别人用）
+
+如果你希望把“代码 + 环境 + 配置”一起打包给别人（对方只需要启动容器，然后在容器里执行各个 lab 演示），可以在你的机器上构建并导出镜像：
+
+```shell
+bash tools/oslab image-build --tag=os2025-lab:local
+bash tools/oslab image-save os2025-lab.tar --tag=os2025-lab:local
+```
+
+说明：
+- `image-build` 默认构建 `--target=demo`：镜像内包含预编译产物 + `qemu-system-aarch64`
+- 交叉工具链默认不额外下载（假设 UniProton 基础镜像自带）；如基础镜像里找不到，可开启拉取：`OSLAB_FETCH_TOOLCHAIN=1`（会增大镜像体积）
+- 构建时可用环境变量控制：`OSLAB_IMAGE_TARGET=demo|full`、`OSLAB_INSTALL_QEMU=0`、`OSLAB_FETCH_TOOLCHAIN=1`、`OSLAB_TOOLCHAIN_URL=...`
+
+示例：
+```shell
+# 小镜像（推荐发给别人）：包含 QEMU + 预编译产物
+bash tools/oslab image-build --tag=os2025-lab:demo --target=demo
+
+# 大镜像（开发用）：包含 QEMU + 交叉工具链，可在容器内重编
+bash tools/oslab image-build --tag=os2025-lab:full --target=full
+
+# 若基础镜像未自带工具链，可强制下载工具链（构建需要联网，镜像会更大）
+OSLAB_FETCH_TOOLCHAIN=1 bash tools/oslab image-build --tag=os2025-lab:demo --target=demo
+```
+
+对方机器导入并启动：
+```shell
+docker load -i os2025-lab.tar
+docker run -it --rm os2025-lab:local
+```
+
+进入容器后可直接运行：
+```shell
+oslab menu        # 交互式选择并演示
+oslab demo lab7   # 编译并启动 QEMU
+oslab demo all    # 逐个编译，可选择是否运行
+```
+
 之后每次进入 `docker` 环境无需重复创建容器的命令(否则会如字面意思一般创建很多相同的容器)，而是运行对应的容器，并使用如下命令:
 
 ```shell

@@ -4,7 +4,7 @@
 *.elf
 *.bin
 *.img
-
+*.tar
 # 编译中间文件
 *.d
 *.su

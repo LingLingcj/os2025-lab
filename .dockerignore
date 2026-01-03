@@ -1,0 +1,15 @@
+.git
+.gitignore
+**/build
+build
+**/*.o
+**/*.a
+**/*.elf
+**/*.bin
+**/*.map
+**/*.out
+**/*.obj
+*.exe
+README.pdf
+README.doc
+*.tar
